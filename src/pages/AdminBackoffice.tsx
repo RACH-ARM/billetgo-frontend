@@ -2341,6 +2341,57 @@ export default function AdminBackoffice() {
     { enabled: tab === 'retraits', staleTime: 0 }
   );
 
+  // ── Bénéfices plateforme (distincts des versements organisateurs ci-dessus) ──
+  const { data: platformBalanceData } = useQuery(
+    'admin-platform-balance',
+    async () => {
+      const { data } = await api.get('/admin/platform-balance');
+      return data.data as { totalEarned: number; totalWithdrawn: number; available: number };
+    },
+    { enabled: tab === 'retraits', staleTime: 0 }
+  );
+
+  const { data: platformWithdrawalsData, isLoading: platformWithdrawalsLoading } = useQuery(
+    'admin-platform-withdrawals',
+    async () => {
+      const { data } = await api.get('/admin/platform-withdrawals');
+      return data.data as Array<{
+        id: string; amountSent: number; mobileMoney: string; operator: string;
+        transactionRef: string | null; noteAdmin: string | null; processedAt: string;
+        processedByUser: { firstName: string; lastName: string } | null;
+      }>;
+    },
+    { enabled: tab === 'retraits', staleTime: 0 }
+  );
+
+  const [showPlatformWithdrawForm, setShowPlatformWithdrawForm] = useState(false);
+  const [platformWithdrawForm, setPlatformWithdrawForm] = useState({
+    amountSent: '', mobileMoney: '', operator: 'AIRTEL_MONEY', transactionRef: '', noteAdmin: '', processedAt: '',
+  });
+
+  const createPlatformWithdrawal = useMutation(
+    async () => {
+      await api.post('/admin/platform-withdrawals', {
+        amountSent: Number(platformWithdrawForm.amountSent),
+        mobileMoney: platformWithdrawForm.mobileMoney,
+        operator: platformWithdrawForm.operator,
+        transactionRef: platformWithdrawForm.transactionRef || undefined,
+        noteAdmin: platformWithdrawForm.noteAdmin || undefined,
+        processedAt: platformWithdrawForm.processedAt || undefined,
+      });
+    },
+    {
+      onSuccess: () => {
+        toast.success('Retrait enregistré');
+        qc.invalidateQueries('admin-platform-balance');
+        qc.invalidateQueries('admin-platform-withdrawals');
+        setPlatformWithdrawForm({ amountSent: '', mobileMoney: '', operator: 'AIRTEL_MONEY', transactionRef: '', noteAdmin: '', processedAt: '' });
+        setShowPlatformWithdrawForm(false);
+      },
+      onError: () => { toast.error('Erreur lors de l\'enregistrement'); },
+    }
+  );
+
   const updateOrgTier = useMutation(
     async ({ organizerId, ...flags }: { organizerId: string; isApproved?: boolean; isCertified?: boolean; isPremium?: boolean }) => {
       const { data } = await api.patch(`/admin/organizers/${organizerId}/tier`, flags);
@@ -5263,6 +5314,128 @@ export default function AdminBackoffice() {
 
         return (
           <div className="space-y-8">
+
+            {/* ── Bénéfices BilletGab (distinct des versements organisateurs) ── */}
+            <div className="glass-card p-5 border border-yellow-400/20">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h3 className="font-bebas text-xl tracking-wider text-white flex items-center gap-2">
+                  <Banknote className="w-5 h-5 text-yellow-400" />
+                  Bénéfices BilletGab
+                </h3>
+                <Button variant="secondary" size="sm" onClick={() => setShowPlatformWithdrawForm((v) => !v)}>
+                  <Plus className="w-4 h-4" /> Enregistrer un retrait
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                <div className="glass-card p-4 border border-white/5">
+                  <p className="text-[11px] text-white/40 uppercase tracking-widest mb-1">Total gagné</p>
+                  <p className="font-mono font-bold text-lg text-white/70">{formatPrice(platformBalanceData?.totalEarned ?? 0, 'FCFA', '0 FCFA')}</p>
+                  <p className="text-[10px] text-white/25 mt-0.5">Commission cumulée (commandes complétées)</p>
+                </div>
+                <div className="glass-card p-4 border border-white/5">
+                  <p className="text-[11px] text-white/40 uppercase tracking-widest mb-1">Déjà retiré</p>
+                  <p className="font-mono font-bold text-lg text-white/70">{formatPrice(platformBalanceData?.totalWithdrawn ?? 0, 'FCFA', '0 FCFA')}</p>
+                  <p className="text-[10px] text-white/25 mt-0.5">{platformWithdrawalsData?.length ?? 0} retrait{(platformWithdrawalsData?.length ?? 0) > 1 ? 's' : ''} enregistré{(platformWithdrawalsData?.length ?? 0) > 1 ? 's' : ''}</p>
+                </div>
+                <div className="glass-card p-4 border border-yellow-400/30">
+                  <p className="text-[11px] text-white/40 uppercase tracking-widest mb-1">Disponible</p>
+                  <p className="font-mono font-bold text-lg text-yellow-400">{formatPrice(platformBalanceData?.available ?? 0, 'FCFA', '0 FCFA')}</p>
+                  <p className="text-[10px] text-white/25 mt-0.5">Gagné - déjà retiré</p>
+                </div>
+              </div>
+
+              {showPlatformWithdrawForm && (
+                <div className="glass-card p-4 border border-violet-neon/20 mb-4 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="number" min="0" placeholder="Montant (FCFA)"
+                      value={platformWithdrawForm.amountSent}
+                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, amountSent: e.target.value }))}
+                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                    />
+                    <input
+                      placeholder="Numéro destinataire"
+                      value={platformWithdrawForm.mobileMoney}
+                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, mobileMoney: e.target.value }))}
+                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                    />
+                    <select
+                      value={platformWithdrawForm.operator}
+                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, operator: e.target.value }))}
+                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                    >
+                      <option value="AIRTEL_MONEY">Airtel Money</option>
+                      <option value="MOOV_MONEY">Moov Money</option>
+                    </select>
+                    <input
+                      type="datetime-local" placeholder="Date (optionnel, défaut maintenant)"
+                      value={platformWithdrawForm.processedAt}
+                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, processedAt: e.target.value }))}
+                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                    />
+                    <input
+                      placeholder="Réf. transaction (optionnel)"
+                      value={platformWithdrawForm.transactionRef}
+                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, transactionRef: e.target.value }))}
+                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                    />
+                    <input
+                      placeholder="Note (optionnel)"
+                      value={platformWithdrawForm.noteAdmin}
+                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, noteAdmin: e.target.value }))}
+                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="primary" size="sm"
+                      disabled={!platformWithdrawForm.amountSent || !platformWithdrawForm.mobileMoney}
+                      isLoading={createPlatformWithdrawal.isLoading}
+                      onClick={() => createPlatformWithdrawal.mutate()}
+                    >
+                      Enregistrer
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => setShowPlatformWithdrawForm(false)}>Annuler</Button>
+                  </div>
+                </div>
+              )}
+
+              {platformWithdrawalsLoading ? (
+                <SkeletonTable rows={3} />
+              ) : !platformWithdrawalsData?.length ? (
+                <p className="text-white/30 text-sm text-center py-6">Aucun retrait enregistré</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-white/5 text-white/40 text-xs uppercase tracking-widest">
+                        <th className="text-left px-3 py-2">Date</th>
+                        <th className="text-left px-3 py-2">Montant</th>
+                        <th className="text-left px-3 py-2">Opérateur</th>
+                        <th className="text-left px-3 py-2">Destinataire</th>
+                        <th className="text-left px-3 py-2">Réf.</th>
+                        <th className="text-left px-3 py-2">Note</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {platformWithdrawalsData.map((w) => (
+                        <tr key={w.id} className="border-b border-white/5">
+                          <td className="px-3 py-2 text-white/50 text-xs whitespace-nowrap">
+                            {new Date(w.processedAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-yellow-400 text-xs">{formatPrice(w.amountSent, 'FCFA', '0 FCFA')}</td>
+                          <td className="px-3 py-2 text-white/50 text-xs">{w.operator === 'MOOV_MONEY' ? 'Moov' : 'Airtel'}</td>
+                          <td className="px-3 py-2 text-white/50 text-xs font-mono">{w.mobileMoney}</td>
+                          <td className="px-3 py-2 text-white/30 text-xs font-mono">{w.transactionRef ?? '—'}</td>
+                          <td className="px-3 py-2 text-white/30 text-xs">{w.noteAdmin ?? '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
 
             {/* ── KPIs ── */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
