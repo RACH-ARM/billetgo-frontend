@@ -5397,18 +5397,29 @@ export default function AdminBackoffice() {
                     />
                   </div>
                   {(() => {
+                    const PAYOUT_FEE_RATES: Record<string, number> = { AIRTEL_MONEY: 0.005, MOOV_MONEY: 0.01 };
                     const opAvailable = platformBalanceData?.byOperator?.[platformWithdrawForm.operator as 'AIRTEL_MONEY' | 'MOOV_MONEY']?.available ?? 0;
-                    const amount = Number(platformWithdrawForm.amountSent || 0);
-                    if (amount > opAvailable) {
-                      return (
-                        <p className="text-xs text-rose-neon flex items-center gap-1.5">
-                          <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-                          Ce montant dépasse le disponible {platformWithdrawForm.operator === 'MOOV_MONEY' ? 'Moov' : 'Airtel'}
-                          ({formatPrice(opAvailable, 'FCFA', '0 FCFA')}) — tu toucherais à l'argent dû aux organisateurs.
-                        </p>
-                      );
-                    }
-                    return null;
+                    const net = Number(platformWithdrawForm.amountSent || 0);
+                    const fee = Math.round(net * (PAYOUT_FEE_RATES[platformWithdrawForm.operator] ?? 0));
+                    const gross = net + fee;
+                    const exceeds = gross > opAvailable;
+                    return (
+                      <div className="space-y-1.5">
+                        {net > 0 && (
+                          <p className="text-xs text-white/40">
+                            Frais PVit estimés : <span className="text-white/60 font-mono">{formatPrice(fee, 'FCFA', '0 FCFA')}</span>
+                            {' '}· Total prélevé sur le disponible : <span className="text-white/60 font-mono">{formatPrice(gross, 'FCFA', '0 FCFA')}</span>
+                          </p>
+                        )}
+                        {exceeds && (
+                          <p className="text-xs text-rose-neon flex items-center gap-1.5">
+                            <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                            Montant + frais ({formatPrice(gross, 'FCFA', '0 FCFA')}) dépasse le disponible {platformWithdrawForm.operator === 'MOOV_MONEY' ? 'Moov' : 'Airtel'}
+                            {' '}({formatPrice(opAvailable, 'FCFA', '0 FCFA')}) — tu toucherais à l'argent dû aux organisateurs.
+                          </p>
+                        )}
+                      </div>
+                    );
                   })()}
                   <div className="flex gap-2">
                     <Button
