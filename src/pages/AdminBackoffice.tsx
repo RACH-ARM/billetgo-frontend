@@ -2346,7 +2346,10 @@ export default function AdminBackoffice() {
     'admin-platform-balance',
     async () => {
       const { data } = await api.get('/admin/platform-balance');
-      return data.data as { totalEarned: number; totalWithdrawn: number; available: number };
+      return data.data as {
+        totalEarned: number; totalWithdrawn: number; available: number; cashEarned: number;
+        byOperator: Record<'AIRTEL_MONEY' | 'MOOV_MONEY', { earned: number; withdrawn: number; available: number }>;
+      };
     },
     { enabled: tab === 'retraits', staleTime: 0 }
   );
@@ -5327,23 +5330,40 @@ export default function AdminBackoffice() {
                 </Button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-                <div className="glass-card p-4 border border-white/5">
-                  <p className="text-[11px] text-white/40 uppercase tracking-widest mb-1">Total gagné</p>
-                  <p className="font-mono font-bold text-lg text-white/70">{formatPrice(platformBalanceData?.totalEarned ?? 0, 'FCFA', '0 FCFA')}</p>
-                  <p className="text-[10px] text-white/25 mt-0.5">Commission cumulée (commandes complétées)</p>
-                </div>
-                <div className="glass-card p-4 border border-white/5">
-                  <p className="text-[11px] text-white/40 uppercase tracking-widest mb-1">Déjà retiré</p>
-                  <p className="font-mono font-bold text-lg text-white/70">{formatPrice(platformBalanceData?.totalWithdrawn ?? 0, 'FCFA', '0 FCFA')}</p>
-                  <p className="text-[10px] text-white/25 mt-0.5">{platformWithdrawalsData?.length ?? 0} retrait{(platformWithdrawalsData?.length ?? 0) > 1 ? 's' : ''} enregistré{(platformWithdrawalsData?.length ?? 0) > 1 ? 's' : ''}</p>
-                </div>
-                <div className="glass-card p-4 border border-yellow-400/30">
-                  <p className="text-[11px] text-white/40 uppercase tracking-widest mb-1">Disponible</p>
-                  <p className="font-mono font-bold text-lg text-yellow-400">{formatPrice(platformBalanceData?.available ?? 0, 'FCFA', '0 FCFA')}</p>
-                  <p className="text-[10px] text-white/25 mt-0.5">Gagné - déjà retiré</p>
-                </div>
+              <p className="text-white/40 text-xs mb-4 max-w-2xl">
+                PVit regroupe l'argent par opérateur — les organisateurs réglés en Airtel/Moov sont payés
+                depuis ces mêmes pools. Le disponible ci-dessous est donc calculé séparément par opérateur :
+                ne jamais retirer plus que le "Disponible" affiché pour l'opérateur choisi, sous peine de
+                toucher à l'argent dû aux organisateurs.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
+                {(['AIRTEL_MONEY', 'MOOV_MONEY'] as const).map((op) => {
+                  const d = platformBalanceData?.byOperator?.[op] ?? { earned: 0, withdrawn: 0, available: 0 };
+                  return (
+                    <div key={op} className="glass-card p-4 border border-white/5">
+                      <p className="text-xs font-semibold text-white/60 mb-2">{op === 'AIRTEL_MONEY' ? 'Airtel Money' : 'Moov Money'}</p>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <p className="text-[10px] text-white/30 uppercase tracking-widest">Gagné</p>
+                          <p className="font-mono text-sm text-white/70">{formatPrice(d.earned, 'FCFA', '0 FCFA')}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-white/30 uppercase tracking-widest">Retiré</p>
+                          <p className="font-mono text-sm text-white/70">{formatPrice(d.withdrawn, 'FCFA', '0 FCFA')}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-white/30 uppercase tracking-widest">Disponible</p>
+                          <p className="font-mono text-sm font-bold text-yellow-400">{formatPrice(d.available, 'FCFA', '0 FCFA')}</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+              <p className="text-white/25 text-[11px] mb-4">
+                Commission espèces (hors PVit, non retirable ici) : {formatPrice(platformBalanceData?.cashEarned ?? 0, 'FCFA', '0 FCFA')}
+              </p>
 
               {showPlatformWithdrawForm && (
                 <div className="glass-card p-4 border border-violet-neon/20 mb-4 space-y-3">
@@ -5387,6 +5407,20 @@ export default function AdminBackoffice() {
                       className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
                     />
                   </div>
+                  {(() => {
+                    const opAvailable = platformBalanceData?.byOperator?.[platformWithdrawForm.operator as 'AIRTEL_MONEY' | 'MOOV_MONEY']?.available ?? 0;
+                    const amount = Number(platformWithdrawForm.amountSent || 0);
+                    if (amount > opAvailable) {
+                      return (
+                        <p className="text-xs text-rose-neon flex items-center gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                          Ce montant dépasse le disponible {platformWithdrawForm.operator === 'MOOV_MONEY' ? 'Moov' : 'Airtel'}
+                          ({formatPrice(opAvailable, 'FCFA', '0 FCFA')}) — tu toucherais à l'argent dû aux organisateurs.
+                        </p>
+                      );
+                    }
+                    return null;
+                  })()}
                   <div className="flex gap-2">
                     <Button
                       variant="primary" size="sm"
