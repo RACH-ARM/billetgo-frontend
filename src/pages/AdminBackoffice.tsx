@@ -2369,29 +2369,31 @@ export default function AdminBackoffice() {
 
   const [showPlatformWithdrawForm, setShowPlatformWithdrawForm] = useState(false);
   const [platformWithdrawForm, setPlatformWithdrawForm] = useState({
-    amountSent: '', mobileMoney: '', operator: 'AIRTEL_MONEY', transactionRef: '', noteAdmin: '', processedAt: '',
+    amountSent: '', mobileMoney: '', operator: 'AIRTEL_MONEY', noteAdmin: '',
   });
 
   const createPlatformWithdrawal = useMutation(
     async () => {
-      await api.post('/admin/platform-withdrawals', {
+      const { data } = await api.post('/admin/platform-withdrawals', {
         amountSent: Number(platformWithdrawForm.amountSent),
         mobileMoney: platformWithdrawForm.mobileMoney,
         operator: platformWithdrawForm.operator,
-        transactionRef: platformWithdrawForm.transactionRef || undefined,
         noteAdmin: platformWithdrawForm.noteAdmin || undefined,
-        processedAt: platformWithdrawForm.processedAt || undefined,
       });
+      return data as { message: string };
     },
     {
-      onSuccess: () => {
-        toast.success('Retrait enregistré');
+      onSuccess: (data) => {
+        toast.success(data.message ?? 'Argent envoyé');
         qc.invalidateQueries('admin-platform-balance');
         qc.invalidateQueries('admin-platform-withdrawals');
-        setPlatformWithdrawForm({ amountSent: '', mobileMoney: '', operator: 'AIRTEL_MONEY', transactionRef: '', noteAdmin: '', processedAt: '' });
+        setPlatformWithdrawForm({ amountSent: '', mobileMoney: '', operator: 'AIRTEL_MONEY', noteAdmin: '' });
         setShowPlatformWithdrawForm(false);
       },
-      onError: () => { toast.error('Erreur lors de l\'enregistrement'); },
+      onError: (err: unknown) => {
+        const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+        toast.error(msg ?? 'Erreur lors de l\'envoi');
+      },
     }
   );
 
@@ -5361,6 +5363,10 @@ export default function AdminBackoffice() {
                   <p className="text-sm font-semibold text-white">
                     Retrait {platformWithdrawForm.operator === 'MOOV_MONEY' ? 'Moov Money' : 'Airtel Money'}
                   </p>
+                  <p className="text-[11px] text-yellow-400/80 flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                    Ceci envoie réellement l'argent sur ce numéro — vérifie-le avant de confirmer.
+                  </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <input
                       type="number" min="0" placeholder="Montant (FCFA)"
@@ -5383,18 +5389,6 @@ export default function AdminBackoffice() {
                       <option value="AIRTEL_MONEY">Airtel Money</option>
                       <option value="MOOV_MONEY">Moov Money</option>
                     </select>
-                    <input
-                      type="datetime-local" placeholder="Date (optionnel, défaut maintenant)"
-                      value={platformWithdrawForm.processedAt}
-                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, processedAt: e.target.value }))}
-                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
-                    />
-                    <input
-                      placeholder="Réf. transaction (optionnel)"
-                      value={platformWithdrawForm.transactionRef}
-                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, transactionRef: e.target.value }))}
-                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
-                    />
                     <input
                       placeholder="Note (optionnel)"
                       value={platformWithdrawForm.noteAdmin}
@@ -5423,7 +5417,7 @@ export default function AdminBackoffice() {
                       isLoading={createPlatformWithdrawal.isLoading}
                       onClick={() => createPlatformWithdrawal.mutate()}
                     >
-                      Confirmer le retrait
+                      Envoyer l'argent
                     </Button>
                     <Button variant="secondary" size="sm" onClick={() => setShowPlatformWithdrawForm(false)}>Annuler</Button>
                   </div>
