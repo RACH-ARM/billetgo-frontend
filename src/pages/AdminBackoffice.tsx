@@ -2367,6 +2367,7 @@ export default function AdminBackoffice() {
     { enabled: tab === 'retraits', staleTime: 0 }
   );
 
+  const [platformExpanded, setPlatformExpanded] = useState(true);
   const [showPlatformWithdrawForm, setShowPlatformWithdrawForm] = useState(false);
   const [platformWithdrawForm, setPlatformWithdrawForm] = useState({
     amountSent: '', mobileMoney: '', operator: 'AIRTEL_MONEY', transactionRef: '', noteAdmin: '', processedAt: '',
@@ -5318,157 +5319,209 @@ export default function AdminBackoffice() {
         return (
           <div className="space-y-8">
 
-            {/* ── Bénéfices BilletGab (distinct des versements organisateurs) ── */}
-            <div className="glass-card p-5 border border-yellow-400/20">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <h3 className="font-bebas text-xl tracking-wider text-white flex items-center gap-2">
-                  <Banknote className="w-5 h-5 text-yellow-400" />
-                  Bénéfices BilletGab
-                </h3>
-                <Button variant="secondary" size="sm" onClick={() => setShowPlatformWithdrawForm((v) => !v)}>
-                  <Plus className="w-4 h-4" /> Enregistrer un retrait
-                </Button>
-              </div>
+            {/* ── Bénéfices BilletGab — même présentation que le tableau organisateurs ── */}
+            <div className="space-y-3">
+              <h2 className="font-bebas text-xl tracking-wider text-white/70">Bénéfices BilletGab</h2>
 
-              <p className="text-white/40 text-xs mb-4 max-w-2xl">
-                PVit regroupe l'argent par opérateur — les organisateurs réglés en Airtel/Moov sont payés
-                depuis ces mêmes pools. Le disponible ci-dessous est donc calculé séparément par opérateur :
-                ne jamais retirer plus que le "Disponible" affiché pour l'opérateur choisi, sous peine de
-                toucher à l'argent dû aux organisateurs.
-              </p>
+              {(() => {
+                const airtel = platformBalanceData?.byOperator?.AIRTEL_MONEY ?? { earned: 0, withdrawn: 0, available: 0 };
+                const moov   = platformBalanceData?.byOperator?.MOOV_MONEY   ?? { earned: 0, withdrawn: 0, available: 0 };
+                const totalEarned = platformBalanceData?.totalEarned ?? 0;
+                const available   = platformBalanceData?.available ?? 0;
+                const hasDue = available > 0;
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
-                {(['AIRTEL_MONEY', 'MOOV_MONEY'] as const).map((op) => {
-                  const d = platformBalanceData?.byOperator?.[op] ?? { earned: 0, withdrawn: 0, available: 0 };
-                  return (
-                    <div key={op} className="glass-card p-4 border border-white/5">
-                      <p className="text-xs font-semibold text-white/60 mb-2">{op === 'AIRTEL_MONEY' ? 'Airtel Money' : 'Moov Money'}</p>
-                      <div className="grid grid-cols-3 gap-2">
-                        <div>
-                          <p className="text-[10px] text-white/30 uppercase tracking-widest">Gagné</p>
-                          <p className="font-mono text-sm text-white/70">{formatPrice(d.earned, 'FCFA', '0 FCFA')}</p>
+                return (
+                  <div className="glass-card overflow-hidden border border-white/[0.06]">
+                    {/* Header desktop */}
+                    <div className="hidden md:grid grid-cols-[2fr_1fr_1fr_1fr_1fr_1fr_36px] gap-2 px-4 py-2.5 border-b border-white/5 text-[10px] text-white/25 uppercase tracking-widest bg-white/[0.02]">
+                      <span>Compte</span>
+                      <span className="text-right">Collecté</span>
+                      <span className="text-right">Net plateforme</span>
+                      <span className="text-right">Airtel dispo</span>
+                      <span className="text-right">Moov dispo</span>
+                      <span className="text-right">Solde total</span>
+                      <span />
+                    </div>
+
+                    {/* Row */}
+                    <button
+                      onClick={() => setPlatformExpanded((v) => !v)}
+                      className="w-full text-left hover:bg-white/[0.02] transition-colors px-4 py-3.5"
+                    >
+                      {/* Mobile */}
+                      <div className="md:hidden flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-white truncate">BilletGab (plateforme)</p>
+                          <p className="text-[10px] font-semibold text-yellow-400">Commission</p>
                         </div>
-                        <div>
-                          <p className="text-[10px] text-white/30 uppercase tracking-widest">Retiré</p>
-                          <p className="font-mono text-sm text-white/70">{formatPrice(d.withdrawn, 'FCFA', '0 FCFA')}</p>
-                        </div>
-                        <div>
-                          <p className="text-[10px] text-white/30 uppercase tracking-widest">Disponible</p>
-                          <p className="font-mono text-sm font-bold text-yellow-400">{formatPrice(d.available, 'FCFA', '0 FCFA')}</p>
+                        <div className="flex items-center gap-3 flex-shrink-0">
+                          <div className="text-right">
+                            <p className={`font-mono font-bold text-sm ${hasDue ? 'text-yellow-400' : 'text-green-400'}`}>
+                              {hasDue ? formatPrice(available, 'FCFA') : '✓ Soldé'}
+                            </p>
+                            {hasDue && <p className="text-[10px] text-white/30">disponible</p>}
+                          </div>
+                          <ChevronDown className={`w-4 h-4 text-white/25 transition-transform flex-shrink-0 ${platformExpanded ? 'rotate-180' : ''}`} />
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <p className="text-white/25 text-[11px] mb-4">
-                Commission espèces (hors PVit, non retirable ici) : {formatPrice(platformBalanceData?.cashEarned ?? 0, 'FCFA', '0 FCFA')}
-              </p>
-
-              {showPlatformWithdrawForm && (
-                <div className="glass-card p-4 border border-violet-neon/20 mb-4 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input
-                      type="number" min="0" placeholder="Montant (FCFA)"
-                      value={platformWithdrawForm.amountSent}
-                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, amountSent: e.target.value }))}
-                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
-                    />
-                    <input
-                      placeholder="Numéro destinataire"
-                      value={platformWithdrawForm.mobileMoney}
-                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, mobileMoney: e.target.value }))}
-                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
-                    />
-                    <select
-                      value={platformWithdrawForm.operator}
-                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, operator: e.target.value }))}
-                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-violet-neon transition-colors text-sm"
-                    >
-                      <option value="AIRTEL_MONEY">Airtel Money</option>
-                      <option value="MOOV_MONEY">Moov Money</option>
-                    </select>
-                    <input
-                      type="datetime-local" placeholder="Date (optionnel, défaut maintenant)"
-                      value={platformWithdrawForm.processedAt}
-                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, processedAt: e.target.value }))}
-                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
-                    />
-                    <input
-                      placeholder="Réf. transaction (optionnel)"
-                      value={platformWithdrawForm.transactionRef}
-                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, transactionRef: e.target.value }))}
-                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
-                    />
-                    <input
-                      placeholder="Note (optionnel)"
-                      value={platformWithdrawForm.noteAdmin}
-                      onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, noteAdmin: e.target.value }))}
-                      className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
-                    />
-                  </div>
-                  {(() => {
-                    const opAvailable = platformBalanceData?.byOperator?.[platformWithdrawForm.operator as 'AIRTEL_MONEY' | 'MOOV_MONEY']?.available ?? 0;
-                    const amount = Number(platformWithdrawForm.amountSent || 0);
-                    if (amount > opAvailable) {
-                      return (
-                        <p className="text-xs text-rose-neon flex items-center gap-1.5">
-                          <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-                          Ce montant dépasse le disponible {platformWithdrawForm.operator === 'MOOV_MONEY' ? 'Moov' : 'Airtel'}
-                          ({formatPrice(opAvailable, 'FCFA', '0 FCFA')}) — tu toucherais à l'argent dû aux organisateurs.
+                      {/* Desktop */}
+                      <div className="hidden md:grid grid-cols-[2fr_1fr_1fr_1fr_1fr_1fr_36px] gap-2 items-center">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-white truncate">BilletGab (plateforme)</p>
+                          <p className="text-[10px] font-semibold text-yellow-400">Commission</p>
+                        </div>
+                        <p className="font-mono text-xs text-white/50 text-right">{formatPrice(totalEarned, 'FCFA', '0')}</p>
+                        <p className="font-mono text-xs text-cyan-neon font-semibold text-right">{formatPrice(totalEarned, 'FCFA', '0')}</p>
+                        <p className={`font-mono text-xs text-right font-semibold ${airtel.available > 0 ? 'text-rose-neon' : 'text-white/20'}`}>{formatPrice(airtel.available, 'FCFA', '—')}</p>
+                        <p className={`font-mono text-xs text-right font-semibold ${moov.available > 0 ? 'text-cyan-neon' : 'text-white/20'}`}>{formatPrice(moov.available, 'FCFA', '—')}</p>
+                        <p className={`font-mono text-xs font-bold text-right ${hasDue ? 'text-yellow-400' : 'text-green-400'}`}>
+                          {hasDue ? formatPrice(available, 'FCFA') : '✓ Soldé'}
                         </p>
-                      );
-                    }
-                    return null;
-                  })()}
-                  <div className="flex gap-2">
-                    <Button
-                      variant="primary" size="sm"
-                      disabled={!platformWithdrawForm.amountSent || !platformWithdrawForm.mobileMoney}
-                      isLoading={createPlatformWithdrawal.isLoading}
-                      onClick={() => createPlatformWithdrawal.mutate()}
-                    >
-                      Enregistrer
-                    </Button>
-                    <Button variant="secondary" size="sm" onClick={() => setShowPlatformWithdrawForm(false)}>Annuler</Button>
-                  </div>
-                </div>
-              )}
+                        <div className="flex justify-center">
+                          <ChevronDown className={`w-4 h-4 text-white/25 transition-transform ${platformExpanded ? 'rotate-180' : ''}`} />
+                        </div>
+                      </div>
+                    </button>
 
-              {platformWithdrawalsLoading ? (
-                <SkeletonTable rows={3} />
-              ) : !platformWithdrawalsData?.length ? (
-                <p className="text-white/30 text-sm text-center py-6">Aucun retrait enregistré</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-white/5 text-white/40 text-xs uppercase tracking-widest">
-                        <th className="text-left px-3 py-2">Date</th>
-                        <th className="text-left px-3 py-2">Montant</th>
-                        <th className="text-left px-3 py-2">Opérateur</th>
-                        <th className="text-left px-3 py-2">Destinataire</th>
-                        <th className="text-left px-3 py-2">Réf.</th>
-                        <th className="text-left px-3 py-2">Note</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {platformWithdrawalsData.map((w) => (
-                        <tr key={w.id} className="border-b border-white/5">
-                          <td className="px-3 py-2 text-white/50 text-xs whitespace-nowrap">
-                            {new Date(w.processedAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                          </td>
-                          <td className="px-3 py-2 font-mono text-yellow-400 text-xs">{formatPrice(w.amountSent, 'FCFA', '0 FCFA')}</td>
-                          <td className="px-3 py-2 text-white/50 text-xs">{w.operator === 'MOOV_MONEY' ? 'Moov' : 'Airtel'}</td>
-                          <td className="px-3 py-2 text-white/50 text-xs font-mono">{w.mobileMoney}</td>
-                          <td className="px-3 py-2 text-white/30 text-xs font-mono">{w.transactionRef ?? '—'}</td>
-                          <td className="px-3 py-2 text-white/30 text-xs">{w.noteAdmin ?? '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                    {/* Expanded */}
+                    {platformExpanded && (
+                      <div className="border-t border-white/[0.04] bg-white/[0.015] px-4 py-4 space-y-4">
+                        <p className="text-white/40 text-xs max-w-2xl">
+                          PVit regroupe l'argent par opérateur — les organisateurs réglés en Airtel/Moov sont payés
+                          depuis ces mêmes pools. Ne jamais retirer plus que le "dispo" affiché pour un opérateur,
+                          sous peine de toucher à l'argent dû aux organisateurs.
+                        </p>
+
+                        {/* Répartition par opérateur — même style que "Paiements reçus par opérateur" côté organisateurs */}
+                        <div>
+                          <p className="text-[10px] text-white/25 uppercase tracking-widest mb-2">Gagné par opérateur</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="bg-rose-neon/5 border border-rose-neon/15 rounded-xl px-3 py-2.5 text-center">
+                              <p className="text-[10px] text-rose-neon/60 font-semibold uppercase tracking-wider mb-1">Airtel Money</p>
+                              <p className="font-mono text-sm font-bold text-rose-neon">{formatPrice(airtel.earned, 'FCFA', '0')}</p>
+                              <p className="text-[10px] text-white/25 mt-0.5">{formatPrice(airtel.withdrawn, 'FCFA', '0')} retiré · {formatPrice(airtel.available, 'FCFA', '0')} dispo</p>
+                            </div>
+                            <div className="bg-cyan-neon/5 border border-cyan-neon/15 rounded-xl px-3 py-2.5 text-center">
+                              <p className="text-[10px] text-cyan-neon/60 font-semibold uppercase tracking-wider mb-1">Moov Money</p>
+                              <p className="font-mono text-sm font-bold text-cyan-neon">{formatPrice(moov.earned, 'FCFA', '0')}</p>
+                              <p className="text-[10px] text-white/25 mt-0.5">{formatPrice(moov.withdrawn, 'FCFA', '0')} retiré · {formatPrice(moov.available, 'FCFA', '0')} dispo</p>
+                            </div>
+                          </div>
+                          <p className="text-white/25 text-[11px] mt-2">
+                            Commission espèces (hors PVit, non retirable ici) : {formatPrice(platformBalanceData?.cashEarned ?? 0, 'FCFA', '0 FCFA')}
+                          </p>
+                        </div>
+
+                        {/* Formulaire d'enregistrement */}
+                        <div onClick={(e) => e.stopPropagation()}>
+                          <Button variant="secondary" size="sm" onClick={() => setShowPlatformWithdrawForm((v) => !v)}>
+                            <Plus className="w-4 h-4" /> Enregistrer un retrait
+                          </Button>
+
+                          {showPlatformWithdrawForm && (
+                            <div className="glass-card p-4 border border-violet-neon/20 mt-3 space-y-3">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <input
+                                  type="number" min="0" placeholder="Montant (FCFA)"
+                                  value={platformWithdrawForm.amountSent}
+                                  onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, amountSent: e.target.value }))}
+                                  className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                                />
+                                <input
+                                  placeholder="Numéro destinataire"
+                                  value={platformWithdrawForm.mobileMoney}
+                                  onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, mobileMoney: e.target.value }))}
+                                  className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                                />
+                                <select
+                                  value={platformWithdrawForm.operator}
+                                  onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, operator: e.target.value }))}
+                                  className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                                >
+                                  <option value="AIRTEL_MONEY">Airtel Money</option>
+                                  <option value="MOOV_MONEY">Moov Money</option>
+                                </select>
+                                <input
+                                  type="datetime-local" placeholder="Date (optionnel, défaut maintenant)"
+                                  value={platformWithdrawForm.processedAt}
+                                  onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, processedAt: e.target.value }))}
+                                  className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                                />
+                                <input
+                                  placeholder="Réf. transaction (optionnel)"
+                                  value={platformWithdrawForm.transactionRef}
+                                  onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, transactionRef: e.target.value }))}
+                                  className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                                />
+                                <input
+                                  placeholder="Note (optionnel)"
+                                  value={platformWithdrawForm.noteAdmin}
+                                  onChange={(e) => setPlatformWithdrawForm((f) => ({ ...f, noteAdmin: e.target.value }))}
+                                  className="bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                                />
+                              </div>
+                              {(() => {
+                                const opAvailable = platformBalanceData?.byOperator?.[platformWithdrawForm.operator as 'AIRTEL_MONEY' | 'MOOV_MONEY']?.available ?? 0;
+                                const amount = Number(platformWithdrawForm.amountSent || 0);
+                                if (amount > opAvailable) {
+                                  return (
+                                    <p className="text-xs text-rose-neon flex items-center gap-1.5">
+                                      <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                                      Ce montant dépasse le disponible {platformWithdrawForm.operator === 'MOOV_MONEY' ? 'Moov' : 'Airtel'}
+                                      ({formatPrice(opAvailable, 'FCFA', '0 FCFA')}) — tu toucherais à l'argent dû aux organisateurs.
+                                    </p>
+                                  );
+                                }
+                                return null;
+                              })()}
+                              <div className="flex gap-2">
+                                <Button
+                                  variant="primary" size="sm"
+                                  disabled={!platformWithdrawForm.amountSent || !platformWithdrawForm.mobileMoney}
+                                  isLoading={createPlatformWithdrawal.isLoading}
+                                  onClick={() => createPlatformWithdrawal.mutate()}
+                                >
+                                  Enregistrer
+                                </Button>
+                                <Button variant="secondary" size="sm" onClick={() => setShowPlatformWithdrawForm(false)}>Annuler</Button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Historique retraits — même style que "Retraits effectués" côté organisateurs */}
+                        {platformWithdrawalsLoading ? (
+                          <SkeletonTable rows={3} />
+                        ) : !platformWithdrawalsData?.length ? (
+                          <p className="text-xs text-white/25 italic flex items-center gap-1.5">
+                            <AlertCircle className="w-3.5 h-3.5" /> Aucun retrait enregistré
+                          </p>
+                        ) : (
+                          <div onClick={(e) => e.stopPropagation()}>
+                            <p className="text-[10px] text-white/25 uppercase tracking-widest mb-2">Retraits effectués</p>
+                            <div className="space-y-1.5">
+                              {platformWithdrawalsData.map((w) => (
+                                <div key={w.id} className="flex items-center justify-between bg-white/[0.03] rounded-xl px-3 py-2.5 text-xs">
+                                  <div className="flex items-center gap-2.5 flex-wrap">
+                                    <span className="font-mono font-bold text-white/70">{formatPrice(w.amountSent, 'FCFA')}</span>
+                                    <span className={w.operator === 'AIRTEL_MONEY' ? 'text-rose-neon/70' : 'text-cyan-neon/70'}>{w.operator === 'AIRTEL_MONEY' ? 'Airtel' : 'Moov'}</span>
+                                    <span className="text-white/30 font-mono">{w.mobileMoney}</span>
+                                    {w.transactionRef && <span className="text-white/20 font-mono hidden sm:inline">#{w.transactionRef}</span>}
+                                    {w.noteAdmin && <span className="text-white/15 hidden lg:inline">— {w.noteAdmin}</span>}
+                                  </div>
+                                  <span className="text-white/25 flex-shrink-0 ml-2">
+                                    {new Date(w.processedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* ── KPIs ── */}
