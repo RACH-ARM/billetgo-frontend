@@ -58,6 +58,12 @@ interface AdminPayoutOrganizer {
   airtelNet: number;
   moovNet: number;
   cashNet: number;
+  airtelCollected: number;
+  moovCollected: number;
+  airtelPlatformFee: number;
+  moovPlatformFee: number;
+  airtelPaid: number;
+  moovPaid: number;
   airtelCount: number;
   moovCount: number;
   cashCount: number;
@@ -5595,23 +5601,35 @@ export default function AdminBackoffice() {
                               </div>
                             </div>
 
-                            {/* Répartition des paiements par opérateur */}
+                            {/* Répartition des paiements par opérateur — réconciliation complète */}
                             {(org.airtelCount > 0 || org.moovCount > 0 || org.cashCount > 0) && (
                               <div>
-                                <p className="text-[10px] text-white/25 uppercase tracking-widest mb-2">Paiements reçus par opérateur</p>
-                                <div className="grid grid-cols-3 gap-2">
+                                <p className="text-[10px] text-white/25 uppercase tracking-widest mb-2">Détail par opérateur</p>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                   {org.airtelCount > 0 && (
-                                    <div className="bg-rose-neon/5 border border-rose-neon/15 rounded-xl px-3 py-2.5 text-center">
-                                      <p className="text-[10px] text-rose-neon/60 font-semibold uppercase tracking-wider mb-1">Airtel Money</p>
-                                      <p className="font-mono text-sm font-bold text-rose-neon">{formatPrice(org.airtelNet, 'FCFA', '0')}</p>
-                                      <p className="text-[10px] text-white/25 mt-0.5">{org.airtelCount} commande{org.airtelCount > 1 ? 's' : ''}</p>
+                                    <div className="bg-rose-neon/5 border border-rose-neon/15 rounded-xl px-3 py-2.5">
+                                      <p className="text-[10px] text-rose-neon/60 font-semibold uppercase tracking-wider mb-1.5 text-center">Airtel Money</p>
+                                      <div className="space-y-1 text-xs">
+                                        <div className="flex justify-between"><span className="text-white/35">Collecté brut</span><span className="font-mono text-white/60">{formatPrice(org.airtelCollected, 'FCFA', '0')}</span></div>
+                                        <div className="flex justify-between"><span className="text-white/35">Commission BilletGab</span><span className="font-mono text-white/60">{formatPrice(org.airtelPlatformFee, 'FCFA', '0')}</span></div>
+                                        <div className="flex justify-between"><span className="text-white/35">Net organisateur</span><span className="font-mono text-rose-neon">{formatPrice(org.airtelNet, 'FCFA', '0')}</span></div>
+                                        <div className="flex justify-between border-t border-white/5 pt-1"><span className="text-white/35">Déjà retiré</span><span className="font-mono text-white/60">{formatPrice(org.airtelPaid, 'FCFA', '0')}</span></div>
+                                        <div className="flex justify-between"><span className="text-white/50 font-semibold">Disponible</span><span className={`font-mono font-bold ${org.airtelBalance > 0 ? 'text-yellow-400' : 'text-white/30'}`}>{formatPrice(org.airtelBalance, 'FCFA', '0')}</span></div>
+                                      </div>
+                                      <p className="text-[10px] text-white/20 mt-1.5 text-center">{org.airtelCount} commande{org.airtelCount > 1 ? 's' : ''}</p>
                                     </div>
                                   )}
                                   {org.moovCount > 0 && (
-                                    <div className="bg-cyan-neon/5 border border-cyan-neon/15 rounded-xl px-3 py-2.5 text-center">
-                                      <p className="text-[10px] text-cyan-neon/60 font-semibold uppercase tracking-wider mb-1">Moov Money</p>
-                                      <p className="font-mono text-sm font-bold text-cyan-neon">{formatPrice(org.moovNet, 'FCFA', '0')}</p>
-                                      <p className="text-[10px] text-white/25 mt-0.5">{org.moovCount} commande{org.moovCount > 1 ? 's' : ''}</p>
+                                    <div className="bg-cyan-neon/5 border border-cyan-neon/15 rounded-xl px-3 py-2.5">
+                                      <p className="text-[10px] text-cyan-neon/60 font-semibold uppercase tracking-wider mb-1.5 text-center">Moov Money</p>
+                                      <div className="space-y-1 text-xs">
+                                        <div className="flex justify-between"><span className="text-white/35">Collecté brut</span><span className="font-mono text-white/60">{formatPrice(org.moovCollected, 'FCFA', '0')}</span></div>
+                                        <div className="flex justify-between"><span className="text-white/35">Commission BilletGab</span><span className="font-mono text-white/60">{formatPrice(org.moovPlatformFee, 'FCFA', '0')}</span></div>
+                                        <div className="flex justify-between"><span className="text-white/35">Net organisateur</span><span className="font-mono text-cyan-neon">{formatPrice(org.moovNet, 'FCFA', '0')}</span></div>
+                                        <div className="flex justify-between border-t border-white/5 pt-1"><span className="text-white/35">Déjà retiré</span><span className="font-mono text-white/60">{formatPrice(org.moovPaid, 'FCFA', '0')}</span></div>
+                                        <div className="flex justify-between"><span className="text-white/50 font-semibold">Disponible</span><span className={`font-mono font-bold ${org.moovBalance > 0 ? 'text-yellow-400' : 'text-white/30'}`}>{formatPrice(org.moovBalance, 'FCFA', '0')}</span></div>
+                                      </div>
+                                      <p className="text-[10px] text-white/20 mt-1.5 text-center">{org.moovCount} commande{org.moovCount > 1 ? 's' : ''}</p>
                                     </div>
                                   )}
                                   {org.cashCount > 0 && (
