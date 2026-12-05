@@ -239,7 +239,8 @@ export default function Checkout() {
   const hasStockIssue = soldOutItems.length > 0 || exceedsMaxPerOrder;
 
   const paymentPhoneValid = provider !== null && isValidGabonPhone(paymentPhone) && isPhoneMatchingProvider(paymentPhone, provider);
-  const canPay = whatsapp.trim().length >= 6 && provider !== null && paymentPhoneValid && cgvAccepted;
+  const whatsappValid = isValidGabonPhone(whatsapp);
+  const canPay = whatsappValid && provider !== null && paymentPhoneValid && cgvAccepted;
 
   const handlePayment = async () => {
     unlockAudio(); // débloque AudioContext pendant l'interaction utilisateur
@@ -594,6 +595,11 @@ export default function Checkout() {
                           className="w-full bg-bg-secondary border border-[#25D366]/40 rounded-xl pl-9 pr-4 py-3.5 text-white placeholder-white/20 focus:outline-none focus:border-[#25D366]/70 transition-colors text-lg"
                         />
                       </div>
+                      {whatsapp.trim().length >= 4 && !whatsappValid && (
+                        <p className="text-xs text-rose-neon mt-1.5">
+                          Numéro invalide — seuls les numéros gabonais sont acceptés (ex : 077123456 ou 062123456)
+                        </p>
+                      )}
                     </div>
 
                     <div className="border-t border-white/5 pt-5">
