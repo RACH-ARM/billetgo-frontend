@@ -2355,9 +2355,34 @@ export default function AdminBackoffice() {
       return data.data as {
         totalEarned: number; totalWithdrawn: number; available: number; cashEarned: number;
         byOperator: Record<'AIRTEL_MONEY' | 'MOOV_MONEY', { earned: number; withdrawn: number; available: number }>;
+        poolCoverage: {
+          airtel: { totalDue: number; poolBalance: number; coverage: number; organizerDue: number };
+          moov: { totalDue: number; poolBalance: number; coverage: number; organizerDue: number };
+          updatedAt: string | null;
+        };
       };
     },
     { enabled: tab === 'retraits', staleTime: 0 }
+  );
+
+  const [editingPoolBalance, setEditingPoolBalance] = useState(false);
+  const [poolBalanceForm, setPoolBalanceForm] = useState({ airtelPoolBalance: '', moovPoolBalance: '' });
+
+  const updatePoolBalance = useMutation(
+    async () => {
+      await api.patch('/admin/settings', {
+        airtelPoolBalance: Number(poolBalanceForm.airtelPoolBalance),
+        moovPoolBalance: Number(poolBalanceForm.moovPoolBalance),
+      });
+    },
+    {
+      onSuccess: () => {
+        toast.success('Solde du pool mis à jour');
+        qc.invalidateQueries('admin-platform-balance');
+        setEditingPoolBalance(false);
+      },
+      onError: () => { toast.error('Erreur lors de la mise à jour'); },
+    }
   );
 
   const { data: platformWithdrawalsData, isLoading: platformWithdrawalsLoading } = useQuery(
@@ -5325,6 +5350,94 @@ export default function AdminBackoffice() {
 
         return (
           <div className="space-y-8">
+
+            {/* ── Couverture du pool PVit — solde réel vs total dû (orgas + commission) ── */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <h2 className="font-bebas text-xl tracking-wider text-white/70">Couverture du pool PVit</h2>
+                <Button variant="secondary" size="sm" onClick={() => {
+                  setPoolBalanceForm({
+                    airtelPoolBalance: String(platformBalanceData?.poolCoverage?.airtel.poolBalance ?? ''),
+                    moovPoolBalance: String(platformBalanceData?.poolCoverage?.moov.poolBalance ?? ''),
+                  });
+                  setEditingPoolBalance((v) => !v);
+                }}>
+                  <Pencil className="w-3.5 h-3.5" /> Mettre à jour le solde réel
+                </Button>
+              </div>
+              <p className="text-white/30 text-xs max-w-2xl">
+                PVit n'expose pas d'API de solde — colle ici le solde affiché sur son dashboard pour savoir si
+                le pool pourra couvrir tous les retraits (organisateurs + ta commission) s'ils arrivent en même temps.
+                {platformBalanceData?.poolCoverage?.updatedAt && (
+                  <> Dernière saisie : {new Date(platformBalanceData.poolCoverage.updatedAt).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}.</>
+                )}
+              </p>
+
+              {editingPoolBalance && (
+                <div className="glass-card p-4 border border-violet-neon/20 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs text-white/40 block mb-1">Solde Airtel Money (FCFA)</label>
+                      <input
+                        type="number" min="0"
+                        value={poolBalanceForm.airtelPoolBalance}
+                        onChange={(e) => setPoolBalanceForm((f) => ({ ...f, airtelPoolBalance: e.target.value }))}
+                        className="w-full bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-white/40 block mb-1">Solde Moov Money (FCFA)</label>
+                      <input
+                        type="number" min="0"
+                        value={poolBalanceForm.moovPoolBalance}
+                        onChange={(e) => setPoolBalanceForm((f) => ({ ...f, moovPoolBalance: e.target.value }))}
+                        className="w-full bg-bg-card border border-white/10 rounded-xl px-4 py-2 text-white placeholder-white/30 focus:outline-none focus:border-violet-neon transition-colors text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="primary" size="sm"
+                      disabled={!poolBalanceForm.airtelPoolBalance || !poolBalanceForm.moovPoolBalance}
+                      isLoading={updatePoolBalance.isLoading}
+                      onClick={() => updatePoolBalance.mutate()}
+                    >
+                      Enregistrer
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => setEditingPoolBalance(false)}>Annuler</Button>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {(['airtel', 'moov'] as const).map((op) => {
+                  const d = platformBalanceData?.poolCoverage?.[op] ?? { totalDue: 0, poolBalance: 0, coverage: 0, organizerDue: 0 };
+                  const isShort = d.coverage < 0;
+                  const label = op === 'airtel' ? 'Airtel Money' : 'Moov Money';
+                  const colorText = op === 'airtel' ? 'text-rose-neon' : 'text-cyan-neon';
+                  return (
+                    <div key={op} className={`glass-card p-4 border ${isShort ? 'border-rose-neon/40' : 'border-green-400/20'}`}>
+                      <p className={`text-xs font-semibold mb-2 ${colorText}`}>{label}</p>
+                      <div className="space-y-1 text-xs mb-2">
+                        <div className="flex justify-between"><span className="text-white/35">Dû organisateurs</span><span className="font-mono text-white/60">{formatPrice(d.organizerDue, 'FCFA', '0')}</span></div>
+                        <div className="flex justify-between"><span className="text-white/35">Dû ta commission</span><span className="font-mono text-white/60">{formatPrice(d.totalDue - d.organizerDue, 'FCFA', '0')}</span></div>
+                        <div className="flex justify-between border-t border-white/5 pt-1"><span className="text-white/50 font-semibold">Total dû</span><span className="font-mono font-bold text-white/70">{formatPrice(d.totalDue, 'FCFA', '0')}</span></div>
+                        <div className="flex justify-between"><span className="text-white/35">Solde réel (saisi)</span><span className="font-mono text-white/60">{formatPrice(d.poolBalance, 'FCFA', '0')}</span></div>
+                      </div>
+                      <div className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 ${isShort ? 'bg-rose-neon/10' : 'bg-green-400/10'}`}>
+                        <span className={`text-xs font-semibold flex items-center gap-1 ${isShort ? 'text-rose-neon' : 'text-green-400'}`}>
+                          {isShort ? <AlertCircle className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />}
+                          {isShort ? 'Manque' : 'Couvert'}
+                        </span>
+                        <span className={`font-mono font-bold text-sm ${isShort ? 'text-rose-neon' : 'text-green-400'}`}>
+                          {isShort ? '' : '+'}{formatPrice(d.coverage, 'FCFA', '0')}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
 
             {/* ── Bénéfices BilletGab — clic sur le disponible pour lancer un retrait ── */}
             <div className="space-y-3">
