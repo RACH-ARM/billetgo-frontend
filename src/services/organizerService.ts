@@ -35,6 +35,15 @@ export interface OrganizerEventStat {
   channelStats?: { online: ChannelCount; pos: ChannelCount };
 }
 
+export interface ParticipationReport {
+  eventTitle: string;
+  categoryName: string;
+  price: number;
+  quantitySold: number;
+  grossRevenue: number;
+  netRevenue: number;
+}
+
 export interface OrganizerStats {
   events: OrganizerEventStat[];
   globalRevenue: number;
@@ -43,6 +52,7 @@ export interface OrganizerStats {
   totalFollowers: number;
   totalLikes: number;
   channelStats?: { online: ChannelCount; pos: ChannelCount };
+  participationReport: ParticipationReport | null;
 }
 
 export interface BuyerOrder {

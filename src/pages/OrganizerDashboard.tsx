@@ -710,6 +710,39 @@ export default function OrganizerDashboard() {
         <KpiCard title="Total likes" value={(data?.totalLikes ?? 0).toLocaleString('fr-FR')} Icon={Heart} color="rose" />
       </div>
 
+      {/* Bilan dédié — catégorie Participation (Bolokoboué) */}
+      {data?.participationReport && (
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="glass-card p-5 mb-8 border border-yellow-400/20"
+        >
+          <div className="flex items-center gap-2 mb-1">
+            <Ticket className="w-4 h-4 text-yellow-400" />
+            <h2 className="font-bebas text-xl tracking-wider text-white">
+              Bilan "{data.participationReport.categoryName}"
+            </h2>
+          </div>
+          <p className="text-white/40 text-xs mb-4">
+            {data.participationReport.eventTitle} — depuis le changement de programme
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <div>
+              <p className="text-[10px] text-white/30 uppercase tracking-widest mb-0.5">Billets vendus</p>
+              <p className="font-mono font-bold text-lg text-cyan-neon">{data.participationReport.quantitySold.toLocaleString('fr-FR')}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-white/30 uppercase tracking-widest mb-0.5">Recettes brutes</p>
+              <p className="font-mono font-bold text-lg text-white/70">{formatPrice(data.participationReport.grossRevenue, 'FCFA', '0 FCFA')}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-white/30 uppercase tracking-widest mb-0.5">Recettes nettes</p>
+              <p className="font-mono font-bold text-lg text-green-400">{formatPrice(data.participationReport.netRevenue, 'FCFA', '0 FCFA')}</p>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
       {/* Filtre événement global */}
       {(data?.events?.filter((e) => ['PUBLISHED', 'APPROVED', 'COMPLETED'].includes(e.status)).length ?? 0) > 0 && (
         <div className="flex items-center gap-3 mb-5">
