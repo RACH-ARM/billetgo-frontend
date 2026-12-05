@@ -31,3 +31,27 @@ export const checkBackendHealth = async (timeoutMs = 8000): Promise<boolean> => 
 /** Codes renvoyés par un proxy (Render, etc.) quand le service en amont est indisponible. */
 export const isGatewayDownStatus = (status: number | undefined): boolean =>
   status === 502 || status === 503 || status === 504;
+
+// Interrupteur manuel hébergé sur GitHub (dépôt public) — totalement indépendant
+// de Render ET de Vercel. L'admin l'active en éditant maintenance-flag.json
+// directement sur github.com (icône crayon), sans backoffice ni redéploiement :
+// https://github.com/RACH-ARM/billetgo-frontend/edit/main/maintenance-flag.json
+// Le CDN raw.githubusercontent.com cache ~5 min, donc la reprise après
+// désactivation n'est pas instantanée mais reste bien plus rapide que rien.
+const MANUAL_FLAG_URL = 'https://raw.githubusercontent.com/RACH-ARM/billetgo-frontend/main/maintenance-flag.json';
+
+export const checkManualMaintenanceFlag = async (timeoutMs = 6000): Promise<boolean> => {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const res = await fetch(`${MANUAL_FLAG_URL}?t=${Date.now()}`, { signal: controller.signal, cache: 'no-store' });
+    clearTimeout(timer);
+    if (!res.ok) return false;
+    const data = await res.json();
+    return data?.maintenance === true;
+  } catch {
+    // GitHub injoignable (rare) — ne pas bloquer le site pour ça, on retombe
+    // sur la seule détection automatique.
+    return false;
+  }
+};
