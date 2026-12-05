@@ -48,12 +48,36 @@ const doRefresh = (token: string) => {
   return refreshPromise;
 };
 
+// Détection "backend injoignable" (Render suspendu pour impayé, redéploiement, etc.)
+// — déclenche la page de maintenance plutôt que de laisser chaque écran afficher
+// silencieusement des listes vides comme si de rien n'était. On revérifie via un
+// second appel direct à /health avant de basculer, pour ne pas réagir à un simple
+// raté ponctuel d'une requête alors que le backend répond normalement par ailleurs.
+let healthCheckInFlight = false;
+const maybeSignalBackendDown = (error: { response?: { status?: number } }) => {
+  const noResponse = !error.response;
+  const gatewayDown = !!error.response && [502, 503, 504].includes(error.response.status ?? 0);
+  if (!noResponse && !gatewayDown) return;
+  if (healthCheckInFlight) return;
+  healthCheckInFlight = true;
+  import('../utils/backendHealth').then(async ({ checkBackendHealth }) => {
+    const ok = await checkBackendHealth(8000);
+    healthCheckInFlight = false;
+    if (!ok) {
+      import('../stores/backendStatusStore').then(({ useBackendStatusStore }) => {
+        useBackendStatusStore.getState().markDown();
+      });
+    }
+  });
+};
+
 // Intercepteur response — gérer le refresh token
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const original = error.config;
     const status = error.response?.status;
+    maybeSignalBackendDown(error);
 
     // Tente un refresh si 401, pas déjà en retry, et pas une route qui ne doit pas déclencher de refresh
     // (refresh lui-même, login, register — mais PAS /auth/me qui est une route protégée)
