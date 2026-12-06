@@ -1,13 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Wrench } from 'lucide-react';
-import { checkBackendHealth, checkManualMaintenanceFlag } from '../utils/backendHealth';
+import { checkBackendHealth } from '../utils/backendHealth';
 import { useBackendStatusStore } from '../stores/backendStatusStore';
 
 const POLL_INTERVAL_MS = 15_000;
 
 export default function Maintenance() {
   const markUp = useBackendStatusStore((s) => s.markUp);
-  const setManualOverride = useBackendStatusStore((s) => s.setManualOverride);
   const pollingRef = useRef(false);
 
   useEffect(() => {
@@ -15,13 +14,10 @@ export default function Maintenance() {
       if (pollingRef.current) return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       pollingRef.current = true;
-      // Les deux doivent être au vert : un backend qui répond ne suffit pas à
-      // sortir de maintenance si l'interrupteur manuel est encore activé.
-      const [backendOk, manualOn] = await Promise.all([checkBackendHealth(6000), checkManualMaintenanceFlag(6000)]);
+      const ok = await checkBackendHealth(6000);
       pollingRef.current = false;
-      if (backendOk && !manualOn) {
+      if (ok) {
         markUp();
-        setManualOverride(false);
         // Rechargement complet plutôt qu'un simple changement d'état — garantit
         // que toutes les requêtes en attente/en cache repartent propres, sans
         // avoir à invalider manuellement chaque query un par un.
@@ -29,7 +25,7 @@ export default function Maintenance() {
       }
     }, POLL_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [markUp, setManualOverride]);
+  }, [markUp]);
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
