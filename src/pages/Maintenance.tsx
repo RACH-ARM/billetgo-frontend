@@ -12,7 +12,6 @@ export default function Maintenance() {
   useEffect(() => {
     const interval = setInterval(async () => {
       if (pollingRef.current) return;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       pollingRef.current = true;
       const ok = await checkBackendHealth(6000);
       pollingRef.current = false;

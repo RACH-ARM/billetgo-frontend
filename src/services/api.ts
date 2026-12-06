@@ -58,10 +58,6 @@ const maybeSignalBackendDown = (error: { response?: { status?: number } }) => {
   const noResponse = !error.response;
   const gatewayDown = !!error.response && [502, 503, 504].includes(error.response.status ?? 0);
   if (!noResponse && !gatewayDown) return;
-  // Le navigateur signale lui-même l'appareil comme hors ligne — c'est le réseau
-  // de l'utilisateur qui est coupé, pas notre backend. Ne pas afficher "site en
-  // maintenance" dans ce cas : ce serait un faux diagnostic, pas notre panne.
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   if (healthCheckInFlight) return;
   healthCheckInFlight = true;
   import('../utils/backendHealth').then(async ({ checkBackendHealth }) => {
