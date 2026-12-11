@@ -165,110 +165,28 @@ function verifyQROffline(qrPayload: string, cache: OfflineCache): ScanResult {
   };
 }
 
-// ─── Guide contenu (markdown pour téléchargement) ─────────────────────────────
-
-const GUIDE_MD = `# Guide complet du Scanner BilletGab
-
-## 1. C'est quoi le scanner ?
-Le scanner BilletGab permet de vérifier les billets à l'entrée d'un événement en scannant les QR codes des participants. Il fonctionne avec ou sans connexion internet.
-Il est accessible uniquement aux comptes ayant le rôle SCANNER (attribué par l'administrateur BilletGab).
-
-## 2. Accéder au scanner
-Prérequis :
-- Un compte BilletGab avec le rôle SCANNER
-- Un smartphone ou tablette avec caméra
-- Un navigateur récent (Chrome recommandé)
-- Connexion HTTPS obligatoire pour la caméra
-
-Étapes :
-1. Ouvrez votre navigateur et allez sur le site BilletGab
-2. Connectez-vous avec votre compte scanner
-3. Vous êtes automatiquement redirigé vers l'interface scanner
-
-## 3. Présentation de l'interface
-- SCANNER : titre de la page, avec votre prénom en dessous
-- Indicateur réseau : badge vert "En ligne" ou rouge "Hors-ligne"
-- Total scans : nombre de QR codes scannés depuis l'ouverture
-- Entrées validées : nombre de billets acceptés avec succès
-- Panel "Mode hors-ligne" : gestion du cache pour scanner sans internet
-- Zone caméra + bouton SCANNER UN QR CODE
-
-## 4. Scanner un billet (mode en ligne)
-1. Appuyez sur SCANNER UN QR CODE → autorisez la caméra
-2. Pointez la caméra vers le QR code du participant
-3. La détection est automatique — lisez le résultat
-4. Appuyez sur SCANNER LE SUIVANT pour continuer
-
-## 5. Comprendre les résultats
-VERT — Billet valide : laissez entrer le participant.
-ORANGE — Dernier billet d'un groupe : entrée valide, c'est le dernier billet de la commande.
-ROUGE — Billet refusé : ne laissez pas entrer.
-  - "Billet déjà utilisé" : ce QR a déjà été scanné
-  - "QR invalide" : le QR n'appartient pas à cet événement
-  - "Billet épuisé — X/Y utilisés" : tous les billets du groupe sont déjà passés
-
-## 6. Billets de groupe
-Quand un acheteur a pris plusieurs billets, un seul QR représente toute la commande.
-- 1er scan → 1/8 utilisés (vert)
-- 2e scan du même QR → 2/8 utilisés (vert)
-- 8e scan → 8/8 utilisés (orange — groupe complet)
-- Scan suivant → Billet épuisé (rouge)
-En pratique : scannez le même QR autant de fois qu'il y a de personnes.
-
-## 7. Mode hors-ligne — Préparation AVANT l'événement
-IMPORTANT : cette étape doit être faite avant l'événement, quand vous avez du réseau.
-
-Comment télécharger le cache :
-1. Assurez-vous d'être connecté à internet
-2. Appuyez sur "Mode hors-ligne" pour ouvrir le panneau
-3. Appuyez sur "Télécharger" à côté de votre événement
-4. Attendez le message : "Cache téléchargé — X billets prêts hors-ligne"
-
-Conseil : téléchargez ou mettez à jour le cache dans les 30 minutes avant l'ouverture.
-
-## 8. Mode hors-ligne — Scanner sans internet
-Quand la connexion est coupée :
-- Le badge passe en rouge "Hors-ligne"
-- Une bannière jaune affiche le nombre de billets en cache
-- Le scanner continue de fonctionner exactement comme en ligne
-- Chaque scan est sauvegardé pour être envoyé au serveur dès que le réseau revient
-
-Message "Hors-ligne — aucun cache pour ce billet" : le QR n'est pas dans votre cache.
-→ Notez le nom du participant et traitez le cas après l'événement.
-
-## 9. Synchronisation automatique
-Dès que le réseau revient :
-- La sync démarre automatiquement
-- Tous les scans hors-ligne sont envoyés au serveur
-- Si deux scanners ont validé le même billet hors-ligne, le doublon est corrigé automatiquement
-
-## 10. Plusieurs scanners simultanés
-En ligne : le serveur gère les conflits en temps réel.
-Hors-ligne : chaque scanner a sa propre copie du cache. Les doublons sont corrigés à la synchronisation.
-
-## 11. Problèmes fréquents
-La caméra ne démarre pas → Autorisez la caméra dans les paramètres du navigateur.
-"QR invalide" → Le billet n'appartient pas à cet événement.
-"Aucun cache pour ce billet" → Cache non téléchargé avant l'événement.
-Le résultat ne s'affiche pas → Rallumez la caméra.
-Le compteur est revenu à zéro → La page a été rechargée ou vous vous êtes déconnecté.
-
----
-Guide BilletGab — Scanner v1.0
-`;
-
 // ─── Guide modal ──────────────────────────────────────────────────────────────
 
 function GuideModal({ onClose }: { onClose: () => void }) {
-  const download = () => {
-    const blob = new Blob([GUIDE_MD], { type: 'text/plain;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'guide-scanner-billetgab.txt';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(a.href);
+  const [downloading, setDownloading] = useState(false);
+
+  const download = async () => {
+    setDownloading(true);
+    try {
+      const response = await api.get('/utils/scanner-guide.pdf', { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'guide-scanner-billetgab.pdf';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error('Erreur lors du téléchargement du guide');
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
@@ -293,10 +211,11 @@ function GuideModal({ onClose }: { onClose: () => void }) {
         <div className="flex items-center gap-2">
           <button
             onClick={download}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-neon/15 border border-violet-neon/30 text-violet-neon text-xs font-semibold hover:bg-violet-neon/25 transition-colors"
+            disabled={downloading}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-neon/15 border border-violet-neon/30 text-violet-neon text-xs font-semibold hover:bg-violet-neon/25 transition-colors disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
-            Télécharger
+            {downloading ? 'Génération…' : 'Télécharger'}
           </button>
           <button
             onClick={onClose}
