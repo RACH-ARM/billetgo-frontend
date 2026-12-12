@@ -451,8 +451,7 @@ export default function ScannerApp() {
       const updated = { ...offlineCachesRef.current, [eventId]: cache };
       setOfflineCaches(updated);
       offlineCachesRef.current = updated;
-      const total = cache.tickets.length + cache.orders.reduce((s: number, o: OfflineOrder) => s + o.tickets.length, 0);
-      toast.success(`Cache téléchargé — ${total} billets prêts hors-ligne`);
+      toast.success(`Cache téléchargé — ${cache.tickets.length} billets prêts hors-ligne`);
     } catch {
       toast.error('Impossible de télécharger le cache');
     } finally {
@@ -638,8 +637,12 @@ export default function ScannerApp() {
 
   const resultColor: ScanColor = result?.valid ? 'green' : (result?.color ?? 'red');
   const styles = COLOR_STYLES[resultColor];
+  // cache.tickets contient déjà tous les billets non utilisés, y compris ceux
+  // rattachés à une commande groupée (cache.orders[].tickets n'est qu'une vue
+  // dérivée du même sous-ensemble, pour la validation par QR de groupe) —
+  // les additionner comptait ces billets-là deux fois.
   const totalCacheTickets = Object.values(offlineCaches).reduce(
-    (s, c) => s + c.tickets.length + c.orders.reduce((os, o) => os + o.tickets.length, 0), 0
+    (s, c) => s + c.tickets.length, 0
   );
 
   return (
