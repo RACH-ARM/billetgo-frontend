@@ -10,7 +10,7 @@ import { blobToBase64 } from '../../utils/ticketCanvas';
 // ça change la clé de cache, donc les anciennes images (ex: QR nu d'avant l'unification
 // du design billet) sont automatiquement ignorées et redemandées au serveur, sans
 // qu'aucun utilisateur n'ait besoin de vider son cache manuellement.
-const TICKET_CACHE_VERSION = 'v3';
+const TICKET_CACHE_VERSION = 'v4';
 const CACHE_KEY = (id: string) => `qr-cache-${TICKET_CACHE_VERSION}-${id}`;
 
 interface Props {
