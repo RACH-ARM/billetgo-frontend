@@ -89,6 +89,8 @@ export interface TicketCanvasOpts {
   buyerName?: string;
   buyerEmail?: string;
   price?: number;
+  quantity?: number;
+  totalAmount?: number;
 }
 
 // ─── Main generator — format billet horizontal haute définition ───────────────
@@ -98,7 +100,9 @@ export async function generateTicketCanvas(
   qrDataUrl: string,
   opts: TicketCanvasOpts
 ) {
-  const { ticketId, eventTitle, categoryName, eventDate, venueName, coverImageUrl, buyerName, buyerEmail, price } = opts;
+  const { ticketId, eventTitle, categoryName, eventDate, venueName, coverImageUrl, buyerName, buyerEmail, price, quantity, totalAmount } = opts;
+  const qty = quantity && quantity > 1 ? quantity : 1;
+  const displayAmount = totalAmount !== undefined ? totalAmount : price;
 
   // Coordonnées logiques (inchangées) — sortie 2× haute résolution
   const W = 900;
@@ -246,7 +250,7 @@ export async function generateTicketCanvas(
   }
 
   // ── 10. Bloc acheteur ─────────────────────────────────────────────────────
-  const hasBuyer = buyerName || buyerEmail || price !== undefined;
+  const hasBuyer = buyerName || buyerEmail || displayAmount !== undefined;
   if (hasBuyer) {
     const BH = 52, BY = H - BH - 16;
     ctx.save();
@@ -267,9 +271,13 @@ export async function generateTicketCanvas(
       ctx.fillStyle = 'rgba(255,255,255,0.40)'; ctx.font = '10px Arial, sans-serif';
       ctx.fillText(buyerEmail, PAD + 4, BY + 44);
     }
-    if (price !== undefined) {
+    if (displayAmount !== undefined) {
       ctx.fillStyle = '#00E5FF'; ctx.font = 'bold 14px Arial, sans-serif'; ctx.textAlign = 'right';
-      ctx.fillText(new Intl.NumberFormat('fr-FR').format(price) + ' FCFA', PERF_X - PAD, BY + 28);
+      ctx.fillText(new Intl.NumberFormat('fr-FR').format(displayAmount) + ' FCFA', PERF_X - PAD, BY + 28);
+      if (qty > 1) {
+        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.font = 'bold 10px Arial, sans-serif'; ctx.textAlign = 'right';
+        ctx.fillText(`${qty} places`, PERF_X - PAD, BY + 44);
+      }
     }
     ctx.restore();
   }
@@ -324,15 +332,18 @@ export async function generateTicketCanvas(
   ctx.fillText('E-TICKET', STUB_CX, 23);
   ctx.restore();
 
-  // ADMIT ONE (sous QR)
+  // ADMIT ONE / X PLACES (sous QR)
   const admitY = qrY + qrH + 10;
+  const admitLabel = qty > 1 ? `✦  ${qty} PLACES  ✦` : '✦  ADMIT ONE  ✦';
   ctx.save();
+  ctx.font = 'bold 10px Arial, sans-serif';
+  const admitW = Math.max(104, ctx.measureText(admitLabel).width + 32);
   ctx.shadowColor = 'rgba(123,47,190,0.55)'; ctx.shadowBlur = 10;
   ctx.fillStyle = 'rgba(123,47,190,0.32)';
-  roundRect(ctx, STUB_CX - 52, admitY, 104, 22, 11); ctx.fill();
+  roundRect(ctx, STUB_CX - admitW / 2, admitY, admitW, 22, 11); ctx.fill();
   ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(192,132,252,0.92)';
-  ctx.font = 'bold 10px Arial, sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('✦  ADMIT ONE  ✦', STUB_CX, admitY + 15);
+  ctx.textAlign = 'center';
+  ctx.fillText(admitLabel, STUB_CX, admitY + 15);
   ctx.restore();
 
   // Texte vertical "CONSERVER CE TALON"
