@@ -150,18 +150,19 @@ function verifyQROffline(qrPayload: string, cache: OfflineCache): ScanResult {
     };
   }
 
-  // Billet individuel
+  // Billet individuel — usedCount/totalCount à 1/1 pour afficher le même compteur
+  // "X/Y" que le QR groupe, et ne pas avoir une interface différente selon le type de billet.
   const ticket = cache.tickets.find(t => t.qrPayload === q);
   if (!ticket) return { valid: false, color: 'red', message: 'QR invalide (hors-ligne)' };
   if (ticket.status !== 'UNUSED') {
-    return { valid: false, color: 'red', message: 'Billet déjà utilisé (hors-ligne)' };
+    return { valid: false, color: 'red', message: 'Billet déjà utilisé (hors-ligne)', data: { usedCount: 1, totalCount: 1 } };
   }
 
   ticket.status = 'USED';
   return {
     valid: true, color: 'green',
     message: 'Entrée validée',
-    data: { buyerName: ticket.buyerName, category: ticket.categoryName },
+    data: { buyerName: ticket.buyerName, category: ticket.categoryName, usedCount: 1, totalCount: 1 },
   };
 }
 
