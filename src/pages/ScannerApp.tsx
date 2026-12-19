@@ -4,8 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { Html5Qrcode } from 'html5-qrcode';
 import {
   CheckCircle, XCircle, AlertTriangle, ScanLine, CameraOff,
-  LogOut, Users, Clock, WifiOff, Wifi, Download, RefreshCw,
-  ChevronDown, ChevronUp, Calendar, BookOpen, X as XIcon,
+  LogOut, Users, Clock, WifiOff, Wifi, Download,
+  BookOpen, X as XIcon,
 } from 'lucide-react';
 import api from '../services/api';
 import { useAuthStore } from '../stores/authStore';
@@ -60,13 +60,6 @@ interface PendingScan {
   qrPayload: string;
   scannedAt: string;
   localResult: { valid: boolean; color: ScanColor; message: string };
-}
-
-interface ScannerEvent {
-  id: string;
-  title: string;
-  eventDate: string;
-  venueName: string;
 }
 
 // ─── Storage helpers ──────────────────────────────────────────────────────────
@@ -390,10 +383,6 @@ export default function ScannerApp() {
   const [offlineCaches, setOfflineCaches] = useState<Record<string, OfflineCache>>({});
   const offlineCachesRef = useRef<Record<string, OfflineCache>>({});
   const [pendingSyncs, setPendingSyncs] = useState<PendingScan[]>([]);
-  const [scannerEvents, setScannerEvents] = useState<ScannerEvent[]>([]);
-  const [preloadingEventId, setPreloadingEventId] = useState<string | null>(null);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [showOfflinePanel, setShowOfflinePanel] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
   // ── Init ────────────────────────────────────────────────────────────────────
@@ -440,47 +429,12 @@ export default function ScannerApp() {
 
   // Auto-sync quand le réseau revient
   useEffect(() => {
-    if (isOnline) {
-      fetchScannerEvents();
-      if (pendingSyncs.length > 0) syncPending();
-    }
+    if (isOnline && pendingSyncs.length > 0) syncPending();
   }, [isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ── Fetches ─────────────────────────────────────────────────────────────────
-  const fetchScannerEvents = async () => {
-    try {
-      const { data } = await api.get('/scans/events');
-      setScannerEvents(data.data ?? []);
-    } catch {}
-  };
-
-  const preloadCache = async (eventId: string) => {
-    setPreloadingEventId(eventId);
-    try {
-      const { data } = await api.get(`/scans/event/${eventId}/tickets`);
-      const cache: OfflineCache = {
-        eventId,
-        eventTitle: data.data.event.title,
-        generatedAt: data.generatedAt,
-        tickets: data.data.tickets,
-        orders: data.data.orders,
-      };
-      saveCache(cache);
-      const updated = { ...offlineCachesRef.current, [eventId]: cache };
-      setOfflineCaches(updated);
-      offlineCachesRef.current = updated;
-      toast.success(`Cache téléchargé — ${cache.tickets.length} billets prêts hors-ligne`);
-    } catch {
-      toast.error('Impossible de télécharger le cache');
-    } finally {
-      setPreloadingEventId(null);
-    }
-  };
 
   const syncPending = useCallback(async () => {
     const pending = loadPending();
     if (pending.length === 0) return;
-    setIsSyncing(true);
     const synced: string[] = [];
     let falsePositives = 0;
     for (const scan of pending) {
@@ -503,7 +457,6 @@ export default function ScannerApp() {
     if (falsePositives > 0) {
       setValidCount(n => Math.max(0, n - falsePositives));
     }
-    setIsSyncing(false);
   }, []);
 
   // Auto-restart caméra après affichage du résultat
@@ -716,153 +669,6 @@ export default function ScannerApp() {
           <p className="font-bebas text-4xl text-green-400">{validCount}</p>
           <p className="text-xs text-white/40 uppercase tracking-widest mt-0.5">Entrées validées</p>
         </div>
-      </div>
-
-      {/* ── Panel hors-ligne ── */}
-      <div className="glass-card mb-4 overflow-hidden">
-        <button
-          onClick={() => {
-            setShowOfflinePanel(v => !v);
-            if (!showOfflinePanel && isOnline) fetchScannerEvents();
-          }}
-          className="w-full flex items-center justify-between px-4 py-3"
-        >
-          <div className="flex items-center gap-2 flex-wrap">
-            <WifiOff className="w-4 h-4 text-violet-neon/70" />
-            <span className="text-sm font-semibold text-white/70">Mode hors-ligne</span>
-            {totalCacheTickets > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-violet-neon/20 text-violet-neon text-xs font-medium">
-                {totalCacheTickets} billets en cache
-              </span>
-            )}
-            {pendingSyncs.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 text-xs font-medium">
-                {pendingSyncs.length} à synchroniser
-              </span>
-            )}
-          </div>
-          {showOfflinePanel ? <ChevronUp className="w-4 h-4 text-white/40 flex-shrink-0" /> : <ChevronDown className="w-4 h-4 text-white/40 flex-shrink-0" />}
-        </button>
-
-        <AnimatePresence>
-          {showOfflinePanel && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
-              <div className="px-4 pb-4 space-y-4 border-t border-white/[0.06]">
-
-                {/* Caches déjà téléchargés */}
-                {Object.values(offlineCaches).length > 0 && (
-                  <div className="space-y-2 pt-3">
-                    <p className="text-xs text-white/40 uppercase tracking-widest">Caches disponibles</p>
-                    {Object.values(offlineCaches).map(cache => {
-                      const count = cache.tickets.length + cache.orders.reduce((s, o) => s + o.tickets.length, 0);
-                      const ageMin = Math.round((Date.now() - new Date(cache.generatedAt).getTime()) / 60000);
-                      return (
-                        <div key={cache.eventId} className="flex items-center justify-between bg-white/[0.03] rounded-xl px-3 py-2.5">
-                          <div>
-                            <p className="text-sm text-white font-medium">{cache.eventTitle}</p>
-                            <p className="text-xs text-white/40">
-                              {count} billets · mis à jour il y a {ageMin < 60 ? `${ageMin} min` : `${Math.round(ageMin / 60)}h`}
-                            </p>
-                          </div>
-                          {isOnline && (
-                            <button
-                              onClick={() => preloadCache(cache.eventId)}
-                              disabled={preloadingEventId === cache.eventId}
-                              className="p-2 rounded-lg bg-violet-neon/10 text-violet-neon hover:bg-violet-neon/20 transition-colors disabled:opacity-40"
-                              title="Mettre à jour"
-                            >
-                              <RefreshCw className={`w-3.5 h-3.5 ${preloadingEventId === cache.eventId ? 'animate-spin' : ''}`} />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Télécharger pour un événement */}
-                {isOnline && scannerEvents.length > 0 && (
-                  <div className="space-y-2 pt-1">
-                    <p className="text-xs text-white/40 uppercase tracking-widest">Télécharger un cache</p>
-                    {scannerEvents.map(ev => (
-                      <div key={ev.id} className="flex items-center justify-between bg-white/[0.03] rounded-xl px-3 py-2.5">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Calendar className="w-4 h-4 text-violet-neon/60 flex-shrink-0" />
-                          <div className="min-w-0">
-                            <p className="text-sm text-white font-medium truncate">{ev.title}</p>
-                            <p className="text-xs text-white/40">
-                              {new Date(ev.eventDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
-                              {ev.venueName ? ` · ${ev.venueName}` : ''}
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          onClick={() => preloadCache(ev.id)}
-                          disabled={preloadingEventId === ev.id}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-neon/15 text-violet-neon text-xs font-medium hover:bg-violet-neon/25 transition-colors disabled:opacity-40 flex-shrink-0 ml-2"
-                        >
-                          {preloadingEventId === ev.id
-                            ? <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            : <Download className="w-3.5 h-3.5" />
-                          }
-                          {preloadingEventId === ev.id ? 'Chargement…' : offlineCaches[ev.id] ? 'Mettre à jour' : 'Télécharger'}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {!isOnline && Object.values(offlineCaches).length === 0 && (
-                  <p className="text-xs text-rose-neon/70 pt-3">
-                    Aucun cache disponible. Connectez-vous au réseau avant l'événement et téléchargez un cache.
-                  </p>
-                )}
-
-                {/* File de synchronisation */}
-                {pendingSyncs.length > 0 && (
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs text-white/40 uppercase tracking-widest">
-                        Scans hors-ligne ({pendingSyncs.length})
-                      </p>
-                      {isOnline && (
-                        <button
-                          onClick={syncPending}
-                          disabled={isSyncing}
-                          className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 text-amber-400 text-xs font-medium hover:bg-amber-500/25 transition-colors disabled:opacity-40"
-                        >
-                          <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
-                          {isSyncing ? 'Sync…' : 'Synchroniser'}
-                        </button>
-                      )}
-                    </div>
-                    <div className="space-y-1 max-h-40 overflow-y-auto">
-                      {pendingSyncs.slice(0, 8).map(ps => (
-                        <div key={ps.id} className="flex items-center justify-between text-xs px-2 py-1.5 rounded-lg bg-white/[0.03]">
-                          <span className={ps.localResult.valid ? 'text-green-400' : 'text-rose-neon/70'}>
-                            {ps.localResult.valid ? '✓' : '✗'} {ps.localResult.message}
-                          </span>
-                          <span className="text-white/30 ml-2 flex-shrink-0">
-                            {new Date(ps.scannedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-                          </span>
-                        </div>
-                      ))}
-                      {pendingSyncs.length > 8 && (
-                        <p className="text-xs text-white/30 text-center py-1">+ {pendingSyncs.length - 8} autres</p>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
 
       {/* ── Bannière hors-ligne active ── */}
