@@ -416,6 +416,23 @@ export default function ScannerApp() {
   // Garder le ref synchronisé avec le state (pour éviter les closures périmées dans verifyQR)
   useEffect(() => { offlineCachesRef.current = offlineCaches; }, [offlineCaches]);
 
+  // Récupère les vrais totaux serveur (tous appareils confondus) au chargement — le compteur
+  // local (localStorage) est propre à cet appareil et repart de zéro ailleurs. On prend le max
+  // des deux pour ne jamais faire reculer l'affichage si des scans hors-ligne sont encore en
+  // attente de synchronisation sur cet appareil.
+  useEffect(() => {
+    if (!isOnline) return;
+    api.get('/scans/my-stats')
+      .then(({ data }) => {
+        const real = data?.data as { scanCount: number; validCount: number } | undefined;
+        if (!real) return;
+        setScanCount(n => Math.max(n, real.scanCount));
+        setValidCount(n => Math.max(n, real.validCount));
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOnline]);
+
   // Persister les stats
   useEffect(() => {
     localStorage.setItem(statsKey, JSON.stringify({ scanCount, validCount }));
