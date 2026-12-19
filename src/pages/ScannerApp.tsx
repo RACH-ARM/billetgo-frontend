@@ -659,12 +659,8 @@ export default function ScannerApp() {
         </div>
       </div>
 
-      {/* ── Compteurs session ── */}
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <div className="glass-card p-4 text-center">
-          <p className="font-bebas text-4xl text-cyan-neon">{scanCount}</p>
-          <p className="text-xs text-white/40 uppercase tracking-widest mt-0.5">Total scans</p>
-        </div>
+      {/* ── Compteur session ── */}
+      <div className="grid grid-cols-1 gap-3 mb-4">
         <div className="glass-card p-4 text-center">
           <p className="font-bebas text-4xl text-green-400">{validCount}</p>
           <p className="text-xs text-white/40 uppercase tracking-widest mt-0.5">Entrées validées</p>
