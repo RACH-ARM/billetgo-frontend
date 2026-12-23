@@ -246,6 +246,8 @@ function OrderConfirmationInner({ initialState }: { initialState: NavState }) {
   const currentPaymentIdRef = useRef<string | null>(state?.paymentId ?? null);
   const [qrImageUrl, setQrImageUrl] = useState<string | null>(null);
   const [ticketDataUrl, setTicketDataUrl] = useState<string | null>(null);
+  const [ticketError, setTicketError] = useState(false);
+  const [ticketRetryCount, setTicketRetryCount] = useState(0);
   const [qrSaving, setQrSaving] = useState(false);
   // Même rendu backend (pdfService.generateTicketPNG) que le billet envoyé sur WhatsApp —
   // dérivé de qrImageUrl pour réutiliser le même token HMAC sans aller-retour serveur.
@@ -253,16 +255,26 @@ function OrderConfirmationInner({ initialState }: { initialState: NavState }) {
 
   // Fetch le billet complet en base64 dès que l'URL est connue — sert à la fois
   // l'aperçu à l'écran et l'enregistrement (CSP-safe, un seul aller-retour serveur).
+  // Vérifie le statut HTTP avant d'utiliser la réponse : sans ça, une erreur serveur
+  // (JSON) était silencieusement traitée comme si c'était l'image du billet —
+  // aperçu cassé à l'écran et téléchargement d'un fichier .png invalide, sans
+  // aucun moyen de réessayer.
   useEffect(() => {
     if (!ticketImageUrl) return;
     let cancelled = false;
+    setTicketError(false);
     fetch(ticketImageUrl, { headers: NGROK_SKIP_HEADER })
-      .then(r => r.blob())
+      .then(r => {
+        if (!r.ok || !r.headers.get('content-type')?.startsWith('image/')) {
+          throw new Error('Réponse invalide');
+        }
+        return r.blob();
+      })
       .then(blob => blobToBase64(blob))
       .then(b64 => { if (!cancelled) setTicketDataUrl(b64); })
-      .catch(() => {});
+      .catch(() => { if (!cancelled) setTicketError(true); });
     return () => { cancelled = true; };
-  }, [ticketImageUrl]);
+  }, [ticketImageUrl, ticketRetryCount]);
 
   // Retry form state
   const [retryProvider, setRetryProvider] = useState<'AIRTEL_MONEY' | 'MOOV_MONEY' | null>(state?.provider ?? null);
@@ -569,7 +581,19 @@ function OrderConfirmationInner({ initialState }: { initialState: NavState }) {
                   <div className="flex flex-col items-center gap-4">
                     {ticketDataUrl
                       ? <img src={ticketDataUrl} alt="Billet BilletGab" className="w-full max-w-sm rounded-2xl border border-violet-neon/20" />
-                      : <div className="w-full max-w-sm aspect-[900/380] bg-white/5 rounded-2xl animate-pulse" />
+                      : ticketError
+                        ? (
+                          <div className="w-full max-w-sm aspect-[900/380] rounded-2xl border border-rose-neon/30 bg-rose-neon/5 flex flex-col items-center justify-center gap-3 p-4 text-center">
+                            <p className="text-sm text-rose-neon/80">Impossible de charger l'aperçu du billet pour le moment.</p>
+                            <button
+                              onClick={() => { setTicketError(false); setTicketRetryCount(n => n + 1); }}
+                              className="px-4 py-2 rounded-xl border border-violet-neon/40 bg-violet-neon/10 text-violet-neon text-xs font-semibold hover:bg-violet-neon/20 transition-colors"
+                            >
+                              Réessayer
+                            </button>
+                          </div>
+                        )
+                        : <div className="w-full max-w-sm aspect-[900/380] bg-white/5 rounded-2xl animate-pulse" />
                     }
                     <button
                       disabled={!ticketDataUrl}
